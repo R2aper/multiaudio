@@ -1,0 +1,6 @@
+[submodule "libs/variation-ui"]
+	path = libs/variation-ui
+	url = https://github.com/R2aper/variation-ui
+[submodule "libs/miniaudio"]
+	path = libs/miniaudio
+	url = https://github.com/mackron/miniaudio
