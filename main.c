@@ -27,16 +27,16 @@
 #define VN_WIDGET
 #include "./libs/variation-ui/vn_ui.h"
 
-#define vn_start                                                               \
-  do {                                                                         \
-    vn_code("screen:clear");                                                   \
-    vn_code("screen:enable_sync_output");                                      \
+#define vn_start                                                                                   \
+  do {                                                                                             \
+    vn_code("screen:clear");                                                                       \
+    vn_code("screen:enable_sync_output");                                                          \
   } while (0)
 
-#define vn_end                                                                 \
-  do {                                                                         \
-    vn_code("screen:disable_sync_output");                                     \
-    vn_code("screen:flush");                                                   \
+#define vn_end                                                                                     \
+  do {                                                                                             \
+    vn_code("screen:disable_sync_output");                                                         \
+    vn_code("screen:flush");                                                                       \
   } while (0)
 
 typedef struct {
@@ -81,6 +81,7 @@ typedef struct app_t {
   ma_device capture;
   ma_bool32 capture_ready;
   ma_result result;
+  ma_device src_device;
 
   /* ============ miniaudio ============ */
 
@@ -94,8 +95,7 @@ typedef struct app_t {
 } app_t;
 
 // Capture: copy the same audio to the buffer of each output
-static void capture_callback(ma_device *device, void *out, const void *in,
-                             ma_uint32 frameCount) {
+static void capture_callback(ma_device *device, void *out, const void *in, ma_uint32 frameCount) {
   output_list_t *list = (output_list_t *)device->pUserData;
   ma_uint32 bpf = ma_get_bytes_per_frame(FORMAT, CHANNELS);
   (void)out;
@@ -104,8 +104,7 @@ static void capture_callback(ma_device *device, void *out, const void *in,
     ma_pcm_rb *rb = &list->items[i].rb;
     ma_uint32 done = 0;
 
-    while (done <
-           frameCount) { /* цикл нужен из-за перехода через конец буфера */
+    while (done < frameCount) { /* цикл нужен из-за перехода через конец буфера */
       ma_uint32 n = frameCount - done;
       void *dst;
 
@@ -121,8 +120,7 @@ static void capture_callback(ma_device *device, void *out, const void *in,
 
 // Playback: each device reads its own buffer at its own pace
 // Miniaudio pre-fills the output buffer with silence
-static void playback_callback(ma_device *device, void *out, const void *in,
-                              ma_uint32 frameCount) {
+static void playback_callback(ma_device *device, void *out, const void *in, ma_uint32 frameCount) {
   output_t *o = (output_t *)device->pUserData;
   ma_uint32 bpf = ma_get_bytes_per_frame(FORMAT, CHANNELS);
   ma_uint32 available = ma_pcm_rb_available_read(&o->rb);
@@ -153,10 +151,8 @@ static void playback_callback(ma_device *device, void *out, const void *in,
   }
 }
 
-static ma_bool32 open_output(ma_context *context, const ma_device_info *info,
-                             output_t *o) {
-  if (ma_pcm_rb_init(FORMAT, CHANNELS, RB_FRAMES, NULL, NULL, &o->rb) !=
-      MA_SUCCESS)
+static ma_bool32 open_output(ma_context *context, const ma_device_info *info, output_t *o) {
+  if (ma_pcm_rb_init(FORMAT, CHANNELS, RB_FRAMES, NULL, NULL, &o->rb) != MA_SUCCESS)
     return MA_FALSE;
 
   o->has_rb = MA_TRUE;
@@ -205,8 +201,7 @@ int main() {
     return 1;
   }
 
-  if (ma_context_get_devices(&a.context, &a.found, &a.device_count, NULL,
-                             NULL) != MA_SUCCESS ||
+  if (ma_context_get_devices(&a.context, &a.found, &a.device_count, NULL, NULL) != MA_SUCCESS ||
       a.device_count == 0) {
     fprintf(stderr, "main: No output device!\n");
     goto cleanup;
@@ -293,8 +288,7 @@ int main() {
       if (_kbhit()) {
         char ch = _getch();
         if (ch == 's' && a.vn_list.len != 0 && a.vn_list.items)
-          a.vn_list.current_item =
-              MIN(a.vn_list.current_item + 1, a.vn_list.len - 1);
+          a.vn_list.current_item = MIN(a.vn_list.current_item + 1, a.vn_list.len - 1);
         else if (ch == 'w')
           a.vn_list.current_item = MAX(a.vn_list.current_item - 1, 0);
         else if (ch == ' ') {
@@ -319,8 +313,7 @@ int main() {
         if (a.vn_list.selected_items[i])
           a.selected_count++;
 
-      a.output_list.items =
-          (output_t *)calloc(a.selected_count, sizeof(output_t));
+      a.output_list.items = (output_t *)calloc(a.selected_count, sizeof(output_t));
       if (!a.output_list.items)
         goto cleanup;
 
@@ -358,16 +351,14 @@ int main() {
 
         a.result = ma_device_init(&a.context, &cfg, &a.capture);
         if (a.result != MA_SUCCESS) {
-          fprintf(stderr, "main: Loopback capture error - %s!\n",
-                  ma_result_description(a.result));
+          fprintf(stderr, "main: Loopback capture error - %s!\n", ma_result_description(a.result));
           goto cleanup;
         }
         a.capture_ready = MA_TRUE;
 
         a.result = ma_device_start(&a.capture);
         if (a.result != MA_SUCCESS) {
-          fprintf(stderr, "main: Failed to start capture: %s!\n",
-                  ma_result_description(a.result));
+          fprintf(stderr, "main: Failed to start capture: %s!\n", ma_result_description(a.result));
           goto cleanup;
         }
       }
@@ -377,6 +368,7 @@ int main() {
 
     case VIBING:
       // TODO: TUI-equalizer
+
       vn_end;
       break;
     }
