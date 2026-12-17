@@ -235,18 +235,19 @@ int main() {
   // ================ List ================
 
   a.vn_list.allow_multiple_selection = true;
-  a.vn_list.layout = LAYOUT_CENTER;
+  a.vn_list.base.layout = LAYOUT_CENTER;
 
-  a.vn_list.frame.horizontal_symbol = '-';
-  a.vn_list.frame.vertical_symbol = '|';
+  a.vn_list.base.has_frame = true;
+  a.vn_list.base.frame.horizontal_symbol = '-';
+  a.vn_list.base.frame.vertical_symbol = '|';
 
-  strcpy(a.vn_list.frame.attr.color_fg, color_fg);
-  strcpy(a.vn_list.frame.attr.color_bg, color_bg);
-  strcpy(a.vn_list.frame.attr.text_style, vn_text_bold);
+  strcpy(a.vn_list.base.frame.attr.color_fg, color_fg);
+  strcpy(a.vn_list.base.frame.attr.color_bg, color_bg);
+  strcpy(a.vn_list.base.frame.attr.text_style, vn_text_bold);
 
-  strcpy(a.vn_list.text_attr.color_fg, color_fg);
-  strcpy(a.vn_list.text_attr.color_bg, color_bg);
-  strcpy(a.vn_list.text_attr.text_style, vn_text_bold);
+  strcpy(a.vn_list.base.default_attr.color_fg, color_fg);
+  strcpy(a.vn_list.base.default_attr.color_bg, color_bg);
+  strcpy(a.vn_list.base.default_attr.text_style, vn_text_bold);
 
   strcpy(a.vn_list.current_text_attr.color_fg, color_fg_current);
   strcpy(a.vn_list.current_text_attr.color_bg, color_bg);
@@ -282,19 +283,20 @@ int main() {
 
   // ================ Main loop ================
 
+  a.vn_list.base.parent = &a.screen;
   while (1) {
     vn_start;
 
     a.screen = get_console_attribute();
-    vn_bg(' ', a.vn_list.text_attr, a.screen);
-    vn_frame('|', '-', a.vn_list.frame.attr, a.screen);
+    vn_bg(' ', a.vn_list.base.default_attr, a.screen);
+    vn_frame('|', '-', a.vn_list.base.frame.attr, a.screen);
 
     a.vn_list.base.height = a.screen.height / 2;
     a.vn_list.base.width = a.screen.width / 2;
 
     switch (a.state) {
     case SHOW_DEVICES:
-      vn_list_draw(&a.vn_list, a.screen);
+      vn_list_draw(&a.vn_list);
 
       // Get user input
       if (_kbhit()) {
