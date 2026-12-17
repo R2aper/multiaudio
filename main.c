@@ -7,6 +7,8 @@
 #include <string.h>
 #include <windows.h>
 
+/* ============ miniaudio ============ */
+
 #define MINIAUDIO_IMPLEMENTATION
 #define MA_NO_DECODING
 #define MA_NO_ENCODING
@@ -22,6 +24,25 @@
 #define TARGET_FRAMES MS_TO_FRAMES(100) // Reserve before play
 #define MAX_FRAMES MS_TO_FRAMES(250)
 #define RB_FRAMES MS_TO_FRAMES(1000) // Ring buffer capacity
+
+typedef struct {
+  ma_device device;
+  ma_pcm_rb rb;
+  ma_bool32 primed;
+  ma_bool32 has_rb;
+  ma_bool32 has_device;
+
+} output_t;
+
+typedef struct {
+  output_t *items;
+  ma_uint32 count;
+
+} output_list_t;
+
+/* ============ miniaudio ============ */
+
+/* ============ vn_ui ============ */
 
 #define VN_UI_IMPLEMENTATION
 #define VN_WIDGET
@@ -39,20 +60,7 @@
     vn_code("screen:flush");                                                                       \
   } while (0)
 
-typedef struct {
-  ma_device device;
-  ma_pcm_rb rb;
-  ma_bool32 primed;
-  ma_bool32 has_rb;
-  ma_bool32 has_device;
-
-} output_t;
-
-typedef struct {
-  output_t *items;
-  ma_uint32 count;
-
-} output_list_t;
+/* ============ vn_ui ============ */
 
 typedef enum APP_STATE {
   SHOW_DEVICES = 0,
@@ -104,13 +112,13 @@ static void capture_callback(ma_device *device, void *out, const void *in, ma_ui
     ma_pcm_rb *rb = &list->items[i].rb;
     ma_uint32 done = 0;
 
-    while (done < frameCount) { /* цикл нужен из-за перехода через конец буфера */
+    while (done < frameCount) {
       ma_uint32 n = frameCount - done;
       void *dst;
 
-      if (ma_pcm_rb_acquire_write(rb, &n, &dst) != MA_SUCCESS || n == 0) {
-        break; /* буфер полон: этот вывод завис или отключён */
-      }
+      if (ma_pcm_rb_acquire_write(rb, &n, &dst) != MA_SUCCESS || n == 0)
+        break;
+
       memcpy(dst, (const ma_uint8 *)in + done * bpf, n * bpf);
       ma_pcm_rb_commit_write(rb, n);
       done += n;
@@ -190,7 +198,17 @@ int main() {
   vn_code("screen:save");
   vn_code("cursor:invisible");
 
+  // ================ Colors ================
+
+  char *color_fg = vn_color("#89b4fa", 'f');
+  char *color_fg_current = vn_color("#abe9b3", 'f');
+  char *color_fg_selected = vn_color("#f38ba8", 'f');
+  char *color_bg = vn_color("#1e1d2d", 'b');
+
+  // ================ Colors ================
+
   // ================ Init miniaudio ================
+
   app_t a = {0};
   a.backends[0] = ma_backend_wasapi;
   a.src_idx = (ma_uint32)(-1);
@@ -214,12 +232,6 @@ int main() {
 
   // ================ Init miniaudio ================
 
-  // Colors
-  char *color_fg = vn_color("#89b4fa", 'f');
-  char *color_fg_current = vn_color("#abe9b3", 'f');
-  char *color_fg_selected = vn_color("#f38ba8", 'f');
-  char *color_bg = vn_color("#1e1d2d", 'b');
-
   // ================ List ================
 
   a.vn_list.allow_multiple_selection = true;
@@ -227,6 +239,7 @@ int main() {
 
   a.vn_list.frame.horizontal_symbol = '-';
   a.vn_list.frame.vertical_symbol = '|';
+
   strcpy(a.vn_list.frame.attr.color_fg, color_fg);
   strcpy(a.vn_list.frame.attr.color_bg, color_bg);
   strcpy(a.vn_list.frame.attr.text_style, vn_text_bold);
@@ -248,10 +261,9 @@ int main() {
     assert(a.vn_list.items);
     a.vn_list.len = a.device_count;
     for (int i = 0; i < a.device_count; i++) {
-      // Why is that working? devices[i].name is just static array and should be
-      // allocated on stack => address should be wrong inside vn_list_draw
       if (a.devices[i].isDefault)
         a.src_idx = i;
+
       a.vn_list.items[i].data = a.devices[i].name;
       a.vn_list.items[i].len = strlen(a.devices[i].name);
     }
@@ -332,6 +344,7 @@ int main() {
           close_output(o);
         }
       }
+
       if (a.output_list.count == 0)
         goto cleanup;
 
@@ -374,13 +387,13 @@ int main() {
     }
   }
 
-  // ================ Main loop ================
-
-cleanup:
   vn_code("screen:clear");
   vn_code("screen:restore");
   vn_code("cursor:visible");
 
+  // ================ Main loop ================
+
+cleanup:
   free(color_bg);
   free(color_fg);
   free(color_fg_current);
