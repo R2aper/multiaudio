@@ -25,6 +25,11 @@
     vn_code("screen:flush");                                                                       \
   } while (0)
 
+#define DEFAULT_TEXT_COLOR "#89b4fa"
+#define CURRENT_COLOR "#abe9b3"
+#define SELECTED_COLOR "#f38ba8"
+#define BACKGROUND_COLOR "#1e1d2d"
+
 /* ============ vn_ui ============ */
 
 #include "audio.c"
@@ -46,6 +51,56 @@ typedef struct app_t {
 
 } app_t;
 
+bool tui_init(app_t *a, char *color_fg, char *color_fg_current, char *color_fg_selected,
+              char *color_bg) {
+  a->vn_list.allow_multiple_selection = true;
+  a->vn_list.base.layout = LAYOUT_CENTER;
+
+  a->vn_list.base.has_frame = true;
+  a->vn_list.base.frame.horizontal_symbol = '-';
+  a->vn_list.base.frame.vertical_symbol = '|';
+
+  strcpy(a->vn_list.base.frame.attr.color_fg, color_fg);
+  strcpy(a->vn_list.base.frame.attr.color_bg, color_bg);
+  strcpy(a->vn_list.base.frame.attr.text_style, vn_text_bold);
+
+  strcpy(a->vn_list.base.default_attr.color_fg, color_fg);
+  strcpy(a->vn_list.base.default_attr.color_bg, color_bg);
+  strcpy(a->vn_list.base.default_attr.text_style, vn_text_bold);
+
+  strcpy(a->vn_list.current_text_attr.color_fg, color_fg_current);
+  strcpy(a->vn_list.current_text_attr.color_bg, color_bg);
+  strcpy(a->vn_list.current_text_attr.text_style, vn_text_bold);
+
+  strcpy(a->vn_list.selected_text_attr.color_fg, color_fg_selected);
+  strcpy(a->vn_list.selected_text_attr.color_bg, color_bg);
+  strcpy(a->vn_list.selected_text_attr.text_style, vn_text_bold);
+
+  {
+    a->vn_list.items = malloc(sizeof(vn_str) * a->audio.devices.size);
+    assert(a->vn_list.items);
+    a->vn_list.len = a->audio.devices.size;
+    for (int i = 0; i < a->audio.devices.size; i++) {
+      if (a->audio.devices.data[i].isDefault)
+        a->audio.src_idx = i;
+
+      a->vn_list.items[i].data = a->audio.devices.data[i].name;
+      a->vn_list.items[i].len = strlen(a->audio.devices.data[i].name);
+    }
+
+    a->vn_list.len = a->audio.devices.size;
+    a->vn_list.selected_items = calloc(a->audio.devices.size, sizeof(bool));
+    assert(a->vn_list.selected_items);
+  }
+
+  if (a->audio.src_idx == (ma_uint32)(-1)) {
+    fprintf(stderr, "init_tui: No default output device!\n");
+    return false;
+  }
+
+  return true;
+}
+
 int main() {
   // Set console attributes
   static char out_buf[1 << 16];
@@ -54,71 +109,20 @@ int main() {
   vn_code("screen:save");
   vn_code("cursor:invisible");
 
-  // ================ Colors ================
-
-  char *color_fg = vn_color("#89b4fa", 'f');
-  char *color_fg_current = vn_color("#abe9b3", 'f');
-  char *color_fg_selected = vn_color("#f38ba8", 'f');
-  char *color_bg = vn_color("#1e1d2d", 'b');
-
-  // ================ Colors ================
-
-  // ================ Init miniaudio ================
-
+  // Init miniaudio
   app_t a = {0};
   if (!audio_init(&a.audio))
     goto cleanup;
 
-  // ================ Init miniaudio ================
+  // Init list
 
-  // ================ List ================
-
-  a.vn_list.allow_multiple_selection = true;
-  a.vn_list.base.layout = LAYOUT_CENTER;
-
-  a.vn_list.base.has_frame = true;
-  a.vn_list.base.frame.horizontal_symbol = '-';
-  a.vn_list.base.frame.vertical_symbol = '|';
-
-  strcpy(a.vn_list.base.frame.attr.color_fg, color_fg);
-  strcpy(a.vn_list.base.frame.attr.color_bg, color_bg);
-  strcpy(a.vn_list.base.frame.attr.text_style, vn_text_bold);
-
-  strcpy(a.vn_list.base.default_attr.color_fg, color_fg);
-  strcpy(a.vn_list.base.default_attr.color_bg, color_bg);
-  strcpy(a.vn_list.base.default_attr.text_style, vn_text_bold);
-
-  strcpy(a.vn_list.current_text_attr.color_fg, color_fg_current);
-  strcpy(a.vn_list.current_text_attr.color_bg, color_bg);
-  strcpy(a.vn_list.current_text_attr.text_style, vn_text_bold);
-
-  strcpy(a.vn_list.selected_text_attr.color_fg, color_fg_selected);
-  strcpy(a.vn_list.selected_text_attr.color_bg, color_bg);
-  strcpy(a.vn_list.selected_text_attr.text_style, vn_text_bold);
-
-  {
-    a.vn_list.items = malloc(sizeof(vn_str) * a.audio.devices.size);
-    assert(a.vn_list.items);
-    a.vn_list.len = a.audio.devices.size;
-    for (int i = 0; i < a.audio.devices.size; i++) {
-      if (a.audio.devices.data[i].isDefault)
-        a.audio.src_idx = i;
-
-      a.vn_list.items[i].data = a.audio.devices.data[i].name;
-      a.vn_list.items[i].len = strlen(a.audio.devices.data[i].name);
-    }
-
-    a.vn_list.len = a.audio.devices.size;
-    a.vn_list.selected_items = calloc(a.audio.devices.size, sizeof(bool));
-    assert(a.vn_list.selected_items);
-  }
-
-  if (a.audio.src_idx == (ma_uint32)(-1)) {
-    fprintf(stderr, "main: No default output device!\n");
+  // TODO: Get colors from user
+  char *color_fg = vn_color(DEFAULT_TEXT_COLOR, 'f');
+  char *color_fg_current = vn_color(CURRENT_COLOR, 'f');
+  char *color_fg_selected = vn_color(SELECTED_COLOR, 'f');
+  char *color_bg = vn_color(BACKGROUND_COLOR, 'b');
+  if (!tui_init(&a, color_fg, color_fg_current, color_fg_selected, color_bg))
     goto cleanup;
-  }
-
-  // ================ List ================
 
   // ================ Main loop ================
 
