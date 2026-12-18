@@ -221,10 +221,11 @@ bool tui_init(app_t *a, char *color_fg, char *color_fg_current, char *color_fg_s
   }
 
   a->vn_list.show_help = true;
-  a->vn_list.help_msg = "w/s select space set/unset device q quit";
+  a->vn_list.help_msg = "[w/s]/[k/j] select | [space] set-unset device | [y] accept | [q] quit";
 
   a->vn_mixer.show_help = true;
-  a->vn_mixer.help_msg = "w/s select  a/d change volume  m mute  x mute all  r reset  q quit";
+  a->vn_mixer.help_msg =
+      "[w/s]/[k/j] select | [a/d] change volume | [m] mute | [x] mute all | [r] reset | [q] quit";
 
   return true;
 }
@@ -299,9 +300,9 @@ int main() {
       // Get user input
       if (_kbhit()) {
         char ch = _getch();
-        if (ch == 's' && a.vn_list.len != 0 && a.vn_list.items)
+        if ((ch == 's' || ch == 'j') && a.vn_list.len != 0 && a.vn_list.items)
           a.vn_list.current_item = MIN(a.vn_list.current_item + 1, a.vn_list.len - 1);
-        else if (ch == 'w')
+        else if ((ch == 'w' || ch == 'k'))
           a.vn_list.current_item = MAX(a.vn_list.current_item - 1, 0);
         else if (ch == ' ') {
           if (a.vn_list.selected_items[a.vn_list.current_item])
@@ -309,7 +310,8 @@ int main() {
           else
             a.vn_list.selected_items[a.vn_list.current_item] = true;
         } else if (ch == 'q') {
-          // TODO: vn_notify
+          g_quit = 1;
+        } else if (ch == 'y') {
           a.state = CREATE_LOOPBACK_ON_DEVICES;
           break;
         }
@@ -343,9 +345,9 @@ int main() {
         char ch = _getch();
         if (ch == 'q')
           g_quit = 1;
-        else if (ch == 'w' && a.vn_mixer.selected_idx > 0)
+        else if ((ch == 'w' || ch == 'k') && a.vn_mixer.selected_idx > 0)
           a.vn_mixer.selected_idx--;
-        else if (ch == 's' && a.vn_mixer.selected_idx < a.audio.output_list.count)
+        else if ((ch == 's' || ch == 'j') && a.vn_mixer.selected_idx < a.audio.output_list.count)
           a.vn_mixer.selected_idx++;
         else if ((ch == 'a' || ch == 'd') && volume_get(v, &level, &muted))
           volume_set(v, level + (ch == 'd' ? VOLUME_STEP : -VOLUME_STEP));
