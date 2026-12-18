@@ -182,29 +182,47 @@ bool tui_init(app_t *a, char *color_fg, char *color_fg_current, char *color_fg_s
   a->vn_list.base.frame.horizontal_symbol = '-';
   a->vn_list.base.frame.vertical_symbol = '|';
 
-  strcpy(a->vn_list.base.frame.attr.color_fg, color_fg);
-  strcpy(a->vn_list.base.frame.attr.color_bg, color_bg);
-  strcpy(a->vn_list.base.frame.attr.text_style, vn_text_bold);
+  snprintf(a->vn_list.base.frame.attr.color_fg, sizeof(a->vn_list.base.frame.attr.color_fg), "%s",
+           color_fg);
+  snprintf(a->vn_list.base.frame.attr.color_bg, sizeof(a->vn_list.base.frame.attr.color_bg), "%s",
+           color_bg);
+  snprintf(a->vn_list.base.frame.attr.text_style, sizeof(a->vn_list.base.frame.attr.text_style),
+           "%s", vn_text_bold);
 
-  strcpy(a->vn_list.base.default_attr.color_fg, color_fg);
-  strcpy(a->vn_list.base.default_attr.color_bg, color_bg);
-  strcpy(a->vn_list.base.default_attr.text_style, vn_text_bold);
+  snprintf(a->vn_list.base.default_attr.color_fg, sizeof(a->vn_list.base.default_attr.color_fg),
+           "%s", color_fg);
+  snprintf(a->vn_list.base.default_attr.color_bg, sizeof(a->vn_list.base.default_attr.color_bg),
+           "%s", color_bg);
+  snprintf(a->vn_list.base.default_attr.text_style, sizeof(a->vn_list.base.default_attr.text_style),
+           "%s", vn_text_bold);
 
-  strcpy(a->vn_list.current_text_attr.color_fg, color_fg_current);
-  strcpy(a->vn_list.current_text_attr.color_bg, color_bg);
-  strcpy(a->vn_list.current_text_attr.text_style, vn_text_bold);
+  snprintf(a->vn_list.current_text_attr.color_fg, sizeof(a->vn_list.current_text_attr.color_fg),
+           "%s", color_fg_current);
+  snprintf(a->vn_list.current_text_attr.color_bg, sizeof(a->vn_list.current_text_attr.color_bg),
+           "%s", color_bg);
+  snprintf(a->vn_list.current_text_attr.text_style, sizeof(a->vn_list.current_text_attr.text_style),
+           "%s", vn_text_bold);
 
-  strcpy(a->vn_list.selected_text_attr.color_fg, color_fg_selected);
-  strcpy(a->vn_list.selected_text_attr.color_bg, color_bg);
-  strcpy(a->vn_list.selected_text_attr.text_style, vn_text_bold);
+  snprintf(a->vn_list.selected_text_attr.color_fg, sizeof(a->vn_list.selected_text_attr.color_fg),
+           "%s", color_fg_selected);
+  snprintf(a->vn_list.selected_text_attr.color_bg, sizeof(a->vn_list.selected_text_attr.color_bg),
+           "%s", color_bg);
+  snprintf(a->vn_list.selected_text_attr.text_style,
+           sizeof(a->vn_list.selected_text_attr.text_style), "%s", vn_text_bold);
 
-  strcpy(a->vn_mixer.current_attr.color_fg, color_fg_current);
-  strcpy(a->vn_mixer.current_attr.color_bg, color_bg);
-  strcpy(a->vn_mixer.current_attr.text_style, vn_text_bold);
+  snprintf(a->vn_mixer.current_attr.color_fg, sizeof(a->vn_mixer.current_attr.color_fg), "%s",
+           color_fg_current);
+  snprintf(a->vn_mixer.current_attr.color_bg, sizeof(a->vn_mixer.current_attr.color_bg), "%s",
+           color_bg);
+  snprintf(a->vn_mixer.current_attr.text_style, sizeof(a->vn_mixer.current_attr.text_style), "%s",
+           vn_text_bold);
 
-  strcpy(a->vn_mixer.muted_attr.color_fg, color_fg_selected);
-  strcpy(a->vn_mixer.muted_attr.color_bg, color_bg);
-  strcpy(a->vn_mixer.muted_attr.text_style, vn_text_bold);
+  snprintf(a->vn_mixer.muted_attr.color_fg, sizeof(a->vn_mixer.muted_attr.color_fg), "%s",
+           color_fg_selected);
+  snprintf(a->vn_mixer.muted_attr.color_bg, sizeof(a->vn_mixer.muted_attr.color_bg), "%s",
+           color_bg);
+  snprintf(a->vn_mixer.muted_attr.text_style, sizeof(a->vn_mixer.muted_attr.text_style), "%s",
+           vn_text_bold);
 
   {
     a->vn_list.items = malloc(sizeof(vn_str) * a->audio.devices.size);
