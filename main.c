@@ -198,6 +198,14 @@ bool tui_init(app_t *a, char *color_fg, char *color_fg_current, char *color_fg_s
   strcpy(a->vn_list.selected_text_attr.color_bg, color_bg);
   strcpy(a->vn_list.selected_text_attr.text_style, vn_text_bold);
 
+  strcpy(a->vn_mixer.current_attr.color_fg, color_fg_current);
+  strcpy(a->vn_mixer.current_attr.color_bg, color_bg);
+  strcpy(a->vn_mixer.current_attr.text_style, vn_text_bold);
+
+  strcpy(a->vn_mixer.muted_attr.color_fg, color_fg_selected);
+  strcpy(a->vn_mixer.muted_attr.color_bg, color_bg);
+  strcpy(a->vn_mixer.muted_attr.text_style, vn_text_bold);
+
   {
     a->vn_list.items = malloc(sizeof(vn_str) * a->audio.devices.size);
     assert(a->vn_list.items);
@@ -226,6 +234,9 @@ bool tui_init(app_t *a, char *color_fg, char *color_fg_current, char *color_fg_s
   a->vn_mixer.show_help = true;
   a->vn_mixer.help_msg =
       "[w/s]/[k/j] select | [a/d] change volume | [m] mute | [x] mute all | [r] reset | [q] quit";
+
+  a->vn_mixer.audio_ref = &a->audio;
+  a->vn_mixer.base = a->vn_list.base;
 
   return true;
 }
@@ -269,17 +280,6 @@ int main() {
 
   a.vn_list.base.parent = &a.screen;
   a.vn_mixer.base.parent = &a.screen;
-
-  a.vn_mixer.audio_ref = &a.audio;
-  a.vn_mixer.base = a.vn_list.base;
-  strcpy(a.vn_mixer.current_attr.color_fg, color_fg_current);
-  strcpy(a.vn_mixer.current_attr.color_bg, color_bg);
-  strcpy(a.vn_mixer.current_attr.text_style, vn_text_bold);
-
-  strcpy(a.vn_mixer.muted_attr.color_fg, color_fg_selected);
-  strcpy(a.vn_mixer.muted_attr.color_bg, color_bg);
-  strcpy(a.vn_mixer.muted_attr.text_style, vn_text_bold);
-
   while (!g_quit) {
     vn_start;
 
