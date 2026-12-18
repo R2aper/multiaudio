@@ -32,7 +32,23 @@
 
 /* ============ vn_ui ============ */
 
+#define VOLUME_STEP 0.05f
+
 #include "audio.c"
+#include "volume.c"
+
+typedef struct VN_UI_MIXER {
+  VN_UI_WIDGET base;
+  VN_UI_TEXT muted_attr;
+  VN_UI_TEXT current_attr;
+
+  audio_t *audio_ref; // Reference to audio data
+  volume_t *volumes;
+
+  int selected_idx;
+  int offset;
+
+} VN_UI_MIXER;
 
 typedef enum APP_STATE {
   SHOW_DEVICES = 0,
@@ -48,9 +64,112 @@ typedef struct app_t {
 
   VN_UI_WIDGET screen;
   VN_UI_LIST vn_list;
+  VN_UI_MIXER vn_mixer;
 
 } app_t;
 
+static ma_uint32 row_device(const VN_UI_MIXER *mx, ma_uint32 row) {
+  return row == 0 ? mx->audio_ref->src_idx : mx->audio_ref->output_list.items[row - 1].dev_idx;
+}
+
+// NOTE: this function modify mx->audio_ref ;)
+bool volume_init(VN_UI_MIXER *mx) {
+  mx->volumes = (volume_t *)calloc(mx->audio_ref->output_list.count + 1, sizeof(volume_t));
+
+  if (!mx->volumes) {
+    fprintf(stderr, "volume_init: Malloc failed!\n");
+    return false;
+  }
+
+  for (ma_uint32 row = 0; row <= mx->audio_ref->output_list.count; row++)
+    volume_open(&mx->volumes[row], mx->audio_ref->devices.data[row_device(mx, row)].id.wasapi);
+
+  return true;
+}
+
+void vn_mixer_draw(VN_UI_MIXER *mx) {
+  if (!mx)
+    return;
+
+  static const char *hint = "w/s select  a/d change volume  m mute  x mute all  r reset  q quit";
+  const int BAR_LEN = 20;
+  const int ITEM_H = 3; // имя + полоса громкости + пустая строка
+
+  VN_UI_WIDGET content = vn_widget_begin(&mx->base); /* resolve + bg + frame */
+  int cols = content.width;
+  if (cols <= 0 || content.height <= 0)
+    return;
+
+  vn_gotoxy(content.abs_pos[0], content.abs_pos[1] + content.height - 1);
+  print_fit((char *)hint, cols, mx->base.default_attr);
+
+  int avail = content.height - 1;
+  if (avail <= 0)
+    return;
+
+  int total = (int)mx->audio_ref->output_list.count + 1; // source + outputs
+  int visible = MAX(1, (avail + 1) / ITEM_H);
+
+  // Scroll
+  if (mx->selected_idx < mx->offset)
+    mx->offset = mx->selected_idx;
+  if (mx->selected_idx >= mx->offset + visible)
+    mx->offset = mx->selected_idx - visible + 1;
+  mx->offset = MAX(0, MIN(mx->offset, total - visible));
+
+  for (int n = 0; n < visible && mx->offset + n < total; n++) {
+    int row = mx->offset + n;
+    int line = n * ITEM_H;
+
+    float level = 0;
+    bool muted = false;
+    bool ok = volume_get(&mx->volumes[row], &level, &muted);
+    const char *device_name = mx->audio_ref->devices.data[row_device(mx, row)].name;
+
+    VN_UI_TEXT *style = &mx->base.default_attr;
+    if (mx->selected_idx == row)
+      style = &mx->current_attr;
+    else if (muted)
+      style = &mx->muted_attr;
+
+    char buf[1024];
+
+    snprintf(buf, sizeof(buf), "%s%s%s", row == mx->selected_idx ? "< " : "  ", device_name,
+             row == 0 ? " (source)" : "");
+    vn_gotoxy(content.abs_pos[0], content.abs_pos[1] + line);
+    print_fit(buf, cols, *style);
+
+    if (line + 1 >= avail)
+      break;
+
+    vn_gotoxy(content.abs_pos[0] + 2, content.abs_pos[1] + line + 1);
+    if (!ok) {
+      print_fit("unavailable", cols - 2, mx->muted_attr);
+      continue;
+    }
+
+    int filled = (int)(level * BAR_LEN + VOLUME_STEP);
+    int pos = snprintf(buf, sizeof(buf), "[");
+    for (int i = 0; i < BAR_LEN; i++)
+      buf[pos++] = i < filled ? '#' : '.';
+    snprintf(buf + pos, sizeof(buf) - pos, "] %d%% %s", (int)(level * 100 + VOLUME_STEP),
+             muted ? "MUTE" : "");
+    print_fit(buf, cols - 2, *style);
+  }
+
+  // `^` `v` на рамке, как в списке
+  if (mx->base.has_frame && cols >= 2) {
+    int x = mx->base.abs_pos[0] + mx->base.width - 2;
+    if (mx->offset > 0) {
+      vn_gotoxy(x, mx->base.abs_pos[1]);
+      vn_print("^", mx->base.frame.attr);
+    }
+    if (mx->offset + visible < total) {
+      vn_gotoxy(x, mx->base.abs_pos[1] + mx->base.height - 1);
+      vn_print("v", mx->base.frame.attr);
+    }
+  }
+}
 bool tui_init(app_t *a, char *color_fg, char *color_fg_current, char *color_fg_selected,
               char *color_bg) {
   a->vn_list.allow_multiple_selection = true;
@@ -101,6 +220,18 @@ bool tui_init(app_t *a, char *color_fg, char *color_fg_current, char *color_fg_s
   return true;
 }
 
+static volatile LONG g_quit = 0;
+static volatile LONG g_done = 0;
+
+static BOOL WINAPI on_console_ctrl(DWORD type) {
+  InterlockedExchange(&g_quit, 1);
+  if (type != CTRL_C_EVENT && type != CTRL_BREAK_EVENT)
+    while (!g_done)
+      Sleep(10);
+
+  return TRUE;
+}
+
 int main() {
   // Set console attributes
   static char out_buf[1 << 16];
@@ -127,7 +258,19 @@ int main() {
   // ================ Main loop ================
 
   a.vn_list.base.parent = &a.screen;
-  while (1) {
+  a.vn_mixer.base.parent = &a.screen;
+
+  a.vn_mixer.audio_ref = &a.audio;
+  a.vn_mixer.base = a.vn_list.base;
+  strcpy(a.vn_mixer.current_attr.color_fg, color_fg_current);
+  strcpy(a.vn_mixer.current_attr.color_bg, color_bg);
+  strcpy(a.vn_mixer.current_attr.text_style, vn_text_bold);
+
+  strcpy(a.vn_mixer.muted_attr.color_fg, color_fg_selected);
+  strcpy(a.vn_mixer.muted_attr.color_bg, color_bg);
+  strcpy(a.vn_mixer.muted_attr.text_style, vn_text_bold);
+
+  while (!g_quit) {
     vn_start;
 
     a.screen = get_console_attribute();
@@ -136,6 +279,9 @@ int main() {
 
     a.vn_list.base.height = a.screen.height / 2;
     a.vn_list.base.width = a.screen.width / 2;
+
+    a.vn_mixer.base.height = a.screen.height / 2;
+    a.vn_mixer.base.width = a.screen.width / 2;
 
     switch (a.state) {
     case SHOW_DEVICES:
@@ -169,11 +315,44 @@ int main() {
       if (!create_loopback(&a.audio, a.vn_list.selected_items))
         goto cleanup;
 
+      if (!volume_init(&a.vn_mixer))
+        goto cleanup;
+
       a.state = VIBING;
       break;
 
     case VIBING:
-      // TODO: TUI-equalizer
+
+      vn_mixer_draw(&a.vn_mixer);
+
+      volume_t *v = &a.vn_mixer.volumes[a.vn_mixer.selected_idx];
+      float level;
+      bool muted;
+
+      // TODO: Come up with better use input system
+      if (_kbhit()) {
+        char ch = _getch();
+        if (ch == 'q')
+          g_quit = 1;
+        else if (ch == 'w' && a.vn_mixer.selected_idx > 0)
+          a.vn_mixer.selected_idx--;
+        else if (ch == 's' && a.vn_mixer.selected_idx < a.audio.output_list.count)
+          a.vn_mixer.selected_idx++;
+        else if ((ch == 'a' || ch == 'd') && volume_get(v, &level, &muted))
+          volume_set(v, level + (ch == 'd' ? VOLUME_STEP : -VOLUME_STEP));
+        else if (ch == 'm' && volume_get(v, &level, &muted))
+          volume_set_mute(v, !muted);
+        else if (ch == 'r')
+          volume_restore(v);
+        else if (ch == 'x') {
+          bool any_on = false;
+          for (ma_uint32 i = 0; i <= a.audio.output_list.count; i++)
+            if (volume_get(&a.vn_mixer.volumes[i], &level, &muted) && !muted)
+              any_on = true;
+          for (ma_uint32 i = 0; i <= a.audio.output_list.count; i++)
+            volume_set_mute(&a.vn_mixer.volumes[i], any_on);
+        }
+      }
 
       vn_end;
       break;
@@ -193,7 +372,15 @@ cleanup:
   free(color_fg_selected);
   free(a.vn_list.selected_items);
 
+  if (a.vn_mixer.volumes)
+    for (ma_uint32 row = 0; row <= a.audio.output_list.count; row++)
+      volume_close(&a.vn_mixer.volumes[row]);
+
+  free(a.vn_mixer.volumes);
+  volume_destory();
+
   audio_free(&a.audio);
+  InterlockedExchange(&g_done, 1);
 
   return 0;
 }

@@ -22,6 +22,7 @@ typedef struct {
   ma_bool32 primed;
   ma_bool32 has_rb;
   ma_bool32 has_device;
+  ma_uint32 dev_idx; // Index in app_t.devices
 
 } output_t;
 
@@ -201,6 +202,7 @@ bool create_loopback(audio_t *au, bool *selected_items) {
 
     const ma_device_info *info = &au->devices.data[i];
     output_t *o = &au->output_list.items[au->output_list.count];
+    o->dev_idx = i;
 
     if (open_output(&au->context, info, o)) {
       au->output_list.count++;
