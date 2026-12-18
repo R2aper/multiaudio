@@ -48,6 +48,9 @@ typedef struct VN_UI_MIXER {
   int selected_idx;
   int offset;
 
+  bool show_help;
+  char *help_msg;
+
 } VN_UI_MIXER;
 
 typedef enum APP_STATE {
@@ -91,9 +94,8 @@ void vn_mixer_draw(VN_UI_MIXER *mx) {
   if (!mx)
     return;
 
-  static const char *hint = "w/s select  a/d change volume  m mute  x mute all  r reset  q quit";
   const int BAR_LEN = 20;
-  const int ITEM_H = 3; // имя + полоса громкости + пустая строка
+  const int ITEM_H = 3;
 
   VN_UI_WIDGET content = vn_widget_begin(&mx->base); /* resolve + bg + frame */
   int cols = content.width;
@@ -101,7 +103,7 @@ void vn_mixer_draw(VN_UI_MIXER *mx) {
     return;
 
   vn_gotoxy(content.abs_pos[0], content.abs_pos[1] + content.height - 1);
-  print_fit((char *)hint, cols, mx->base.default_attr);
+  print_fit((char *)mx->help_msg, cols, mx->base.default_attr);
 
   int avail = content.height - 1;
   if (avail <= 0)
@@ -157,7 +159,7 @@ void vn_mixer_draw(VN_UI_MIXER *mx) {
     print_fit(buf, cols - 2, *style);
   }
 
-  // `^` `v` на рамке, как в списке
+  // `^` `v`
   if (mx->base.has_frame && cols >= 2) {
     int x = mx->base.abs_pos[0] + mx->base.width - 2;
     if (mx->offset > 0) {
@@ -170,6 +172,7 @@ void vn_mixer_draw(VN_UI_MIXER *mx) {
     }
   }
 }
+
 bool tui_init(app_t *a, char *color_fg, char *color_fg_current, char *color_fg_selected,
               char *color_bg) {
   a->vn_list.allow_multiple_selection = true;
@@ -216,6 +219,12 @@ bool tui_init(app_t *a, char *color_fg, char *color_fg_current, char *color_fg_s
     fprintf(stderr, "init_tui: No default output device!\n");
     return false;
   }
+
+  a->vn_list.show_help = true;
+  a->vn_list.help_msg = "w/s select space set/unset device q quit";
+
+  a->vn_mixer.show_help = true;
+  a->vn_mixer.help_msg = "w/s select  a/d change volume  m mute  x mute all  r reset  q quit";
 
   return true;
 }
@@ -277,11 +286,11 @@ int main() {
     vn_bg(' ', a.vn_list.base.default_attr, a.screen);
     vn_frame('|', '-', a.vn_list.base.frame.attr, a.screen);
 
-    a.vn_list.base.height = a.screen.height / 2;
-    a.vn_list.base.width = a.screen.width / 2;
+    a.vn_list.base.height = a.screen.height;
+    a.vn_list.base.width = a.screen.width;
 
-    a.vn_mixer.base.height = a.screen.height / 2;
-    a.vn_mixer.base.width = a.screen.width / 2;
+    a.vn_mixer.base.height = a.screen.height;
+    a.vn_mixer.base.width = a.screen.width;
 
     switch (a.state) {
     case SHOW_DEVICES:
