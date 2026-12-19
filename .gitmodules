@@ -4,3 +4,6 @@
 [submodule "libs/miniaudio"]
 	path = libs/miniaudio
 	url = https://github.com/mackron/miniaudio
+[submodule "libs/flag.h"]
+	path = libs/flag.h
+	url = https://github.com/tsoding/flag.h

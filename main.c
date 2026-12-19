@@ -7,6 +7,9 @@
 #include <string.h>
 #include <windows.h>
 
+#define FLAG_IMPLEMENTATION
+#include "libs/flag.h/flag.h"
+
 /* ============ vn_ui ============ */
 
 #define VN_UI_IMPLEMENTATION
@@ -26,9 +29,9 @@
   } while (0)
 
 #define DEFAULT_TEXT_COLOR "#89b4fa"
-#define CURRENT_COLOR "#abe9b3"
-#define SELECTED_COLOR "#f38ba8"
-#define BACKGROUND_COLOR "#1e1d2d"
+#define DEFAULT_CURRENT_COLOR "#abe9b3"
+#define DEFAULT_SELECTED_COLOR "#f38ba8"
+#define DEFAULT_BACKGROUND_COLOR "#1e1d2d"
 
 /* ============ vn_ui ============ */
 
@@ -271,13 +274,51 @@ static BOOL WINAPI on_console_ctrl(DWORD type) {
   return TRUE;
 }
 
-int main() {
+void usage(FILE *file) {
+  fprintf(file, "multiaudio: Stream audio to N devices\n");
+  fprintf(file, "Usage: multiaudio [OPTIONS]\n");
+
+  fprintf(file, "\nOPTIONS:\n");
+  flag_print_options(file);
+}
+
+int main(int argc, char **argv) {
   // Set console attributes
   static char out_buf[1 << 16];
   setvbuf(stdout, out_buf, _IOFBF, sizeof out_buf);
   SetConsoleOutputCP(CP_UTF8);
   vn_code("screen:save");
   vn_code("cursor:invisible");
+
+  char *color_fg = NULL;
+  char *color_bg = NULL;
+  char *color_fg_current = NULL;
+  char *color_fg_selected = NULL;
+
+  flag_str_var(&color_fg, "-color-fg", DEFAULT_TEXT_COLOR, "Foreground color");
+  flag_str_var(&color_bg, "-color-bg", DEFAULT_BACKGROUND_COLOR, "Background color");
+  flag_str_var(&color_fg_current, "-color-fg-current", DEFAULT_CURRENT_COLOR,
+               "Foreground color for current item");
+  flag_str_var(&color_fg_selected, "-color-fg-selected", DEFAULT_SELECTED_COLOR,
+               "Foreground color for selected item");
+
+  bool *help_flag = flag_bool("-help", false, "Show help message");
+
+  if (!flag_parse(argc, argv)) {
+    usage(stderr);
+    flag_print_error(stderr);
+    return 1;
+  }
+
+  if (*help_flag) {
+    usage(stdout);
+    return 0;
+  }
+
+  color_fg = vn_color(color_fg, 'f');
+  color_bg = vn_color(color_bg, 'b');
+  color_fg_current = vn_color(color_fg_current, 'f');
+  color_fg_selected = vn_color(color_fg_selected, 'f');
 
   // Init miniaudio
   app_t a = {0};
@@ -286,11 +327,6 @@ int main() {
 
   // Init list
 
-  // TODO: Get colors from user
-  char *color_fg = vn_color(DEFAULT_TEXT_COLOR, 'f');
-  char *color_fg_current = vn_color(CURRENT_COLOR, 'f');
-  char *color_fg_selected = vn_color(SELECTED_COLOR, 'f');
-  char *color_bg = vn_color(BACKGROUND_COLOR, 'b');
   if (!tui_init(&a, color_fg, color_fg_current, color_fg_selected, color_bg))
     goto cleanup;
 
@@ -389,12 +425,13 @@ int main() {
   }
 
   vn_code("screen:clear");
-  vn_code("screen:restore");
-  vn_code("cursor:visible");
 
   // ================ Main loop ================
 
 cleanup:
+  vn_code("screen:restore");
+  vn_code("cursor:visible");
+
   free(color_bg);
   free(color_fg);
   free(color_fg_current);
