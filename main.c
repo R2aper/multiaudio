@@ -36,6 +36,7 @@
 /* ============ vn_ui ============ */
 
 #define VOLUME_STEP 0.05f
+#define DELAY_STEP_MS 10
 
 #include "audio.c"
 #include "volume.c"
@@ -139,8 +140,14 @@ void vn_mixer_draw(VN_UI_MIXER *mx) {
 
     char buf[1024];
 
-    snprintf(buf, sizeof(buf), "%s%s%s", row == mx->selected_idx ? "< " : "  ", device_name,
-             row == 0 ? " (source)" : "");
+    if (row == 0) {
+      snprintf(buf, sizeof(buf), "%s%s (source)", row == mx->selected_idx ? "< " : "  ",
+               device_name);
+    } else {
+      output_t *o = &mx->audio_ref->output_list.items[row - 1];
+      snprintf(buf, sizeof(buf), "%s%s  [delay +%ld ms, buf %ld ms]",
+               row == mx->selected_idx ? "< " : "  ", device_name, o->delay_ms, o->fill_ms);
+    }
     vn_gotoxy(content.abs_pos[0], content.abs_pos[1] + line);
     print_fit(buf, cols, *style);
 
@@ -253,8 +260,8 @@ bool tui_init(app_t *a, char *color_fg, char *color_fg_current, char *color_fg_s
   a->vn_list.help_msg = "[w/s]/[k/j] select | [space] set-unset device | [y] accept | [q] quit";
 
   a->vn_mixer.show_help = true;
-  a->vn_mixer.help_msg =
-      "[w/s]/[k/j] select | [a/d] change volume | [m] mute | [x] mute all | [r] reset | [q] quit";
+  a->vn_mixer.help_msg = "[w/s]/[k/j] select | [a/d] change volume | [m] mute | [x] mute all | "
+                         "[,/.] delay | [r] reset | [q] quit";
 
   a->vn_mixer.audio_ref = &a->audio;
   a->vn_mixer.base = a->vn_list.base;
@@ -302,6 +309,9 @@ int main(int argc, char **argv) {
   flag_str_var(&color_fg_selected, "-color-fg-selected", DEFAULT_SELECTED_COLOR,
                "Foreground color for selected item");
 
+  uint64_t *buffer_ms =
+      flag_uint64("-buffer-ms", 25, "Reserve per output, ms (lower = less latency, may crackle)");
+
   bool *help_flag = flag_bool("-help", false, "Show help message");
 
   if (!flag_parse(argc, argv)) {
@@ -324,6 +334,7 @@ int main(int argc, char **argv) {
   app_t a = {0};
   if (!audio_init(&a.audio))
     goto cleanup;
+  a.audio.buffer_ms = (ma_uint32)MIN(*buffer_ms, 500);
 
   // Init list
 
@@ -407,6 +418,9 @@ int main(int argc, char **argv) {
           volume_set(v, level + (ch == 'd' ? VOLUME_STEP : -VOLUME_STEP));
         else if (ch == 'm' && volume_get(v, &level, &muted))
           volume_set_mute(v, !muted);
+        else if ((ch == ',' || ch == '.') && a.vn_mixer.selected_idx > 0)
+          output_add_delay(&a.audio.output_list.items[a.vn_mixer.selected_idx - 1],
+                           ch == '.' ? DELAY_STEP_MS : -DELAY_STEP_MS);
         else if (ch == 'r')
           volume_restore(v);
         else if (ch == 'x') {
